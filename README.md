@@ -1,6 +1,6 @@
-# Windows 一键 SSH 免密配置
+# Windows / Linux 一键 SSH 免密配置
 
-针对场景：**Windows 10/11 电脑通过 SSH 免密管理局域网内的 NAS / 树莓派 / Linux 服务器**。一个 PowerShell 脚本搞定，零外部依赖，不需要 WSL、不需要 Python、不需要装任何模块。
+针对场景：**通过 SSH 免密管理局域网内的 NAS / 树莓派 / Linux 服务器**。提供 PowerShell（Windows）与 Bash（Linux/macOS）两个等价脚本，零外部依赖，不需要 WSL、不需要 Python、不需要装任何模块。
 
 适合谁：
 
@@ -22,21 +22,19 @@
 
 ## 环境要求
 
-- Windows 10/11（自带的 Windows PowerShell 5.1 或 PowerShell 7 均可）
-- OpenSSH 客户端（Win10 1809+ / Win11 通常已内置；没有的话：设置 → 应用 → 可选功能 → 添加「OpenSSH 客户端」）
+- **Windows**：Windows 10/11（自带的 Windows PowerShell 5.1 或 PowerShell 7 均可）；OpenSSH 客户端（Win10 1809+ / Win11 通常已内置；没有的话：设置 → 应用 → 可选功能 → 添加「OpenSSH 客户端」）
+- **Linux / macOS**：任意发行版自带 Bash 与 OpenSSH 客户端即可
 - 对端 NAS/服务器开启 SSH 服务
 
 ## 快速开始
 
-### 第 0 步（只需一次）：允许运行 PowerShell 脚本
+### Windows（PowerShell 版）
 
-以管理员或当前用户身份执行：
+**第 0 步（只需一次）：允许运行 PowerShell 脚本**
 
 ```powershell
 Set-ExecutionPolicy -ExecutionPolicy RemoteSigned -Scope CurrentUser
 ```
-
-### 第 1 步：一键配置免密
 
 **方式 A —— 交互式向导（推荐新手）：** 直接双击脚本或在 PowerShell 中运行
 
@@ -55,7 +53,20 @@ Set-ExecutionPolicy -ExecutionPolicy RemoteSigned -Scope CurrentUser
 .\setup-ssh-key.ps1 admin@192.168.1.100 -Alias nas
 ```
 
-过程中只需输入 **一次** NAS 密码。脚本可重复执行（幂等）：已生成的密钥不会重新生成，远端公钥自动去重。
+### Linux / macOS（Bash 版）
+
+```bash
+chmod +x setup-ssh-key.sh
+
+# 交互式向导（不带参数）
+./setup-ssh-key.sh
+
+# 直接指定目标；-a 写入别名
+./setup-ssh-key.sh admin@192.168.1.100
+./setup-ssh-key.sh admin@192.168.1.100 -a nas
+```
+
+两种脚本行为完全一致：过程中只需输入 **一次** NAS 密码；可重复执行（幂等）：已生成的密钥不会重新生成，远端公钥自动去重。
 
 ### 第 2 步：验证
 
@@ -84,6 +95,14 @@ ssh nas "docker version"
 .\setup-ssh-key.ps1 admin@192.168.1.100 -Remove -Alias nas
 ```
 
+Linux/macOS 下对应：
+
+```bash
+./setup-ssh-key.sh                      # 向导选 [2]
+./setup-ssh-key.sh admin@192.168.1.100 -r
+./setup-ssh-key.sh admin@192.168.1.100 -r -a nas
+```
+
 断开流程包含三段式验证：
 
 1. **预检** —— 先测试当前免密是否生效（BatchMode，不输密码不卡住）
@@ -94,16 +113,20 @@ ssh nas "docker version"
 
 ## 参数说明
 
-| 参数 | 说明 |
-|---|---|
-| `Target` | `用户名@IP`，如 `admin@192.168.1.100`；省略时进入交互式向导 |
-| `-Port 22` | SSH 端口 |
-| `-KeyPath` | 自定义私钥路径，默认 `~\.ssh\id_ed25519` |
-| `-Passphrase "xxx"` | 给私钥加口令（更安全），脚本自动尝试注册到 ssh-agent |
-| `-Alias nas` | 写入 SSH config 别名，之后可直接 `ssh nas` |
-| `-Force` | 删除旧密钥对并重新生成（谨慎） |
-| `-Remove` | 断开免密：从远端移除本机公钥 |
-| `-NoPause` | 结束后不暂停等待回车（供脚本/自动化调用） |
+PowerShell 版与 Bash 版参数对照：
+
+| 功能 | PowerShell 版 | Bash 版 |
+|---|---|---|
+| 目标账号 | `Target`（位置参数） | 位置参数 |
+| SSH 端口 | `-Port 22` | `-p` / `--port` |
+| 自定义私钥路径 | `-KeyPath` | `-k` / `--key` |
+| 私钥口令 | `-Passphrase "xxx"` | `-P` / `--passphrase` |
+| SSH config 别名 | `-Alias nas` | `-a` / `--alias` |
+| 重新生成密钥 | `-Force` | `-f` / `--force` |
+| 断开免密 | `-Remove` | `-r` / `--remove` |
+| 帮助 | `Get-Help` | `-h` / `--help` |
+
+默认值两者一致：端口 22、密钥 `~/.ssh/id_ed25519`、ed25519 算法。
 
 ## NAS 常见问题
 
